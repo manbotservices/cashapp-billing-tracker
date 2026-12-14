@@ -69,7 +69,7 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
 <section class="hero"><div class="wrap hero-in">
   <div class="hero-text">
     <h1>💵 Cash App Billing Tracker</h1>
-    <p>Who owes what, when it's due, friendly reminders, and paid / late records for ManBot subscriptions collected through Cash App <strong>$ManBotservices</strong>. Everything runs locally on your device — customer data never leaves it.</p>
+    <p>Who owes what, when it's due, friendly reminders, and paid / late records for ManBot subscriptions collected by Cash App, Venmo, Zelle, or Square. Everything runs locally on your device — customer data never leaves it.</p>
   </div>
   <img src="manbot-avatar.webp" alt="ManBot">
 </div></section>
@@ -79,7 +79,7 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
 
 <section class="card">
   <h2>How this works — honestly</h2>
-  <p>Cash App payments need the customer's approval each month. This tracker does <strong>not</strong> pull money automatically and cannot charge anyone's Cash App. What it does: keeps the list, computes due dates, writes the reminder for you, and records who paid and who is late — so collecting is one tap instead of a memory test.</p>
+  <p>Cash App, Venmo, and Zelle payments need the customer's approval each month, and a Square payment link needs the customer to check out. This tracker does <strong>not</strong> pull money automatically and cannot charge anyone. What it does: keeps the list, computes due dates, writes the reminder for each customer's preferred payment method, and records who paid, how, and who is late — so collecting is one tap instead of a memory test.</p>
   <div class="warn">⚠️ <strong>Save a backup file regularly.</strong> Data is kept in this browser on this device. If browser data is cleared, the list goes with it unless you have saved a backup file below.</div>
 </section>
 
@@ -102,6 +102,22 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
     <div><button class="btn navy" id="targetBtn" type="button">Update target</button></div>
   </div>
   <div class="feedback" id="targetFeedback" role="status"></div>
+  <h3>💳 By payment method</h3>
+  <p class="muted">Expected is by each customer's preferred method; collected is by the method actually used.</p>
+  <div id="methodTotals"></div>
+</section>
+
+<section class="card" id="settingsCard">
+  <h2>⚙️ Payment settings</h2>
+  <p class="muted">Your handles are used in reminder messages and saved on this device and in backup files. Leave a method blank until that account is ready — reminders for it will warn you instead of sending a broken link.</p>
+  <div class="form-grid">
+    <div><label for="sCashApp">Cash App $Cashtag</label><input id="sCashApp" autocomplete="off" placeholder="$ManBotservices"></div>
+    <div><label for="sVenmo">Venmo username</label><input id="sVenmo" autocomplete="off" placeholder="e.g. ManBotServices"></div>
+    <div><label for="sZelle">Zelle email or phone</label><input id="sZelle" autocomplete="off" placeholder="e.g. aaron@manbotservices.com"></div>
+    <div><label for="sSquare">Square payment link</label><input id="sSquare" autocomplete="off" placeholder="https://square.link/..."></div>
+  </div>
+  <button class="btn navy" id="settingsBtn" type="button">Save payment settings</button>
+  <div class="feedback" id="settingsFeedback" role="status"></div>
 </section>
 
 <section class="card" id="customerFormCard">
@@ -116,6 +132,7 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
       <div><label for="fFirstAmount">First payment amount ($) — promo override</label><input id="fFirstAmount" type="number" min="0" step="0.01" placeholder="Leave blank if same as monthly"></div>
       <div><label for="fStart">Start date *</label><input id="fStart" type="date"></div>
       <div><label for="fDueDay">Monthly due day (1–31) *</label><input id="fDueDay" type="number" min="1" max="31" step="1"></div>
+      <div><label for="fMethod">Preferred payment method</label><select id="fMethod"></select></div>
     </div>
     <label for="fPromo">Promo note</label>
     <input id="fPromo" autocomplete="off" placeholder="e.g. MANBOT50 — first month 50% off">
@@ -171,6 +188,33 @@ var PLANS=[
  ["Video Creator",1.99],["Multi-Poster",29],["Comment Auto-Responder",19],["GIF & Meme Maker",4.99],
  ["Content Finder",14.99],["Music Studio",9.99],["Custom amount",0]
 ];
+var METHODS=["Cash App","Venmo","Zelle","Square","Other"];
+var DEFAULT_SETTINGS={cashApp:"$ManBotservices",venmo:"",zelle:"",squareLink:""};
+function normalizeMethod(m){return METHODS.indexOf(m)>=0?m:"Cash App";}
+function normalizeSettings(raw){
+  raw=raw||{};
+  return {
+    cashApp:String(raw.cashApp===null||raw.cashApp===undefined?DEFAULT_SETTINGS.cashApp:raw.cashApp).trim(),
+    venmo:String(raw.venmo||"").trim(),
+    zelle:String(raw.zelle||"").trim(),
+    squareLink:String(raw.squareLink||"").trim()
+  };
+}
+function methodHandle(method,settings){
+  settings=normalizeSettings(settings);
+  if(method==="Cash App")return settings.cashApp;
+  if(method==="Venmo")return settings.venmo;
+  if(method==="Zelle")return settings.zelle;
+  if(method==="Square")return settings.squareLink;
+  return "other";
+}
+function methodWarning(c,settings){
+  var method=normalizeMethod(c&&c.method);
+  if(method==="Other")return null;
+  if(methodHandle(method,settings))return null;
+  var what={"Cash App":"Cash App $Cashtag","Venmo":"Venmo username","Zelle":"Zelle email or phone","Square":"Square payment link"}[method];
+  return "Add your "+what+" in Payment settings above before sending this reminder — no link was included.";
+}
 function pad2(n){return (n<10?"0":"")+n;}
 function isoOf(y,m,d){return y+"-"+pad2(m)+"-"+pad2(d);}
 function parseISO(s){var p=String(s||"").split("-");return {y:+p[0],m:+p[1],d:+p[2]};}
@@ -216,60 +260,90 @@ function prettyDate(iso){
   var dow=new Date(Date.UTC(s.y,s.m-1,s.d)).getUTCDay();
   return days[dow]+", "+months[s.m-1]+" "+s.d+", "+s.y;
 }
-function reminderText(c,today){
+function paymentInstructions(c,settings){
+  var amt=dueAmount(c);var method=normalizeMethod(c.method);settings=normalizeSettings(settings);
+  var note="Please put your name or email and "+c.plan+" in the payment note so I can match it to your account.";
+  if(method==="Cash App"){
+    var tag=settings.cashApp;if(tag&&tag.charAt(0)!=="$")tag="$"+tag;
+    return "You can pay "+money(amt)+" here on Cash App: https://cash.app/"+tag+"/"+amountForLink(amt)+"\n"+note;
+  }
+  if(method==="Venmo"){
+    var user=settings.venmo.replace(/^@/,"");
+    return "You can pay "+money(amt)+" on Venmo here: https://venmo.com/u/"+user+"\n"+note;
+  }
+  if(method==="Zelle"){
+    return "You can pay "+money(amt)+" by Zelle to: "+settings.zelle+"\n"+note;
+  }
+  if(method==="Square"){
+    return "You can pay "+money(amt)+" securely here: "+settings.squareLink+"\n"+note;
+  }
+  return "Please pay "+money(amt)+" by the payment method we agreed on.\n"+note;
+}
+function reminderText(c,today,settings){
   var amt=dueAmount(c);var st=statusFor(c,today||todayISO());
   var when=st.key==="overdue"?"was due "+prettyDate(c.nextDue):"is due "+prettyDate(c.nextDue);
   var first=String(c.name||"there").split(" ")[0];
+  var warn=methodWarning(c,settings);
+  var how=warn?("[Payment details missing — "+warn+"]"):paymentInstructions(c,settings);
   return "Hi "+first+", friendly reminder from ManBot — your "+c.plan+" payment of "+money(amt)+" "+when+".\n\n"+
-    "You can pay here on Cash App: https://cash.app/$ManBotservices/"+amountForLink(amt)+"\n"+
-    "Please put your name or email in the payment note so I can match it to your account.\n\n"+
+    how+"\n\n"+
     "Thank you for being a founding ManBot customer — I appreciate you. Any questions, just reply here.\n— Aaron, ManBot";
 }
 function totals(customers,today){
-  var t=parseISO(today);var out={dueWeek:0,overdue:0,paidMonth:0,expected:0,collectedMonth:0,collectedTotal:0};
+  var t=parseISO(today);var out={dueWeek:0,overdue:0,paidMonth:0,expected:0,collectedMonth:0,collectedTotal:0,byMethod:{}};
+  METHODS.forEach(function(m){out.byMethod[m]={expected:0,collectedMonth:0,collectedTotal:0};});
   customers.forEach(function(c){
     var st=statusFor(c,today);
     if(st.key==="overdue")out.overdue++;
     if(st.diff>=0&&st.diff<=7)out.dueWeek++;
     if(paidThisMonth(c,today))out.paidMonth++;
     out.expected+=+c.amount||0;
+    out.byMethod[normalizeMethod(c.method)].expected+=+c.amount||0;
     (c.payments||[]).forEach(function(p){
+      var pm=normalizeMethod(p.method||c.method);
       out.collectedTotal+=+p.amount||0;
-      var d=parseISO(p.date);if(d.y===t.y&&d.m===t.m)out.collectedMonth+=+p.amount||0;
+      out.byMethod[pm].collectedTotal+=+p.amount||0;
+      var d=parseISO(p.date);
+      if(d.y===t.y&&d.m===t.m){out.collectedMonth+=+p.amount||0;out.byMethod[pm].collectedMonth+=+p.amount||0;}
     });
   });
   ["expected","collectedMonth","collectedTotal"].forEach(function(k){out[k]=Math.round(out[k]*100)/100;});
+  METHODS.forEach(function(m){["expected","collectedMonth","collectedTotal"].forEach(function(k){out.byMethod[m][k]=Math.round(out.byMethod[m][k]*100)/100;});});
   return out;
 }
-function serializeState(state){return JSON.stringify({app:"manbot-cashapp-billing-tracker",version:1,target:state.target,customers:state.customers},null,2);}
+function serializeState(state){return JSON.stringify({app:"manbot-cashapp-billing-tracker",version:2,target:state.target,settings:normalizeSettings(state.settings),customers:state.customers},null,2);}
 function parseState(text){
   var data=JSON.parse(text);
   if(!data||!Array.isArray(data.customers))throw new Error("That file does not look like a tracker backup (no customer list found).");
   data.customers.forEach(function(c,i){
     if(!c.name||!c.nextDue)throw new Error("Customer #"+(i+1)+" in that file is missing a name or due date — file not loaded.");
     if(!Array.isArray(c.payments))c.payments=[];
+    c.method=normalizeMethod(c.method);
+    c.payments.forEach(function(p){p.method=normalizeMethod(p.method||c.method);});
   });
-  return {target:+data.target>0?+data.target:1439,customers:data.customers};
+  return {target:+data.target>0?+data.target:1439,settings:normalizeSettings(data.settings),customers:data.customers};
 }
 function csvCell(v){v=String(v===null||v===undefined?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function customersCSV(customers){
-  var rows=[["Name","Email","Phone","Plan","Monthly amount","First payment amount","Start date","Due day","Next due","Promo","Notes","Payments logged","Total paid"]];
+  var rows=[["Name","Email","Phone","Plan","Preferred payment method","Monthly amount","First payment amount","Start date","Due day","Next due","Promo","Notes","Payments logged","Total paid"]];
   customers.forEach(function(c){
     var total=(c.payments||[]).reduce(function(s,p){return s+(+p.amount||0);},0);
-    rows.push([c.name,c.email,c.phone,c.plan,c.amount,(c.firstAmount===null||c.firstAmount===undefined?"":c.firstAmount),c.startDate,c.dueDay,c.nextDue,c.promo,c.notes,(c.payments||[]).length,total.toFixed(2)]);
+    rows.push([c.name,c.email,c.phone,c.plan,normalizeMethod(c.method),c.amount,(c.firstAmount===null||c.firstAmount===undefined?"":c.firstAmount),c.startDate,c.dueDay,c.nextDue,c.promo,c.notes,(c.payments||[]).length,total.toFixed(2)]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\n");
 }
 function paymentsCSV(customers){
-  var rows=[["Customer","Plan","Payment date","Amount","Note"]];
-  customers.forEach(function(c){(c.payments||[]).forEach(function(p){rows.push([c.name,c.plan,p.date,(+p.amount||0).toFixed(2),p.note||""]);});});
+  var rows=[["Customer","Plan","Payment date","Amount","Method","Note"]];
+  customers.forEach(function(c){(c.payments||[]).forEach(function(p){rows.push([c.name,c.plan,p.date,(+p.amount||0).toFixed(2),normalizeMethod(p.method||c.method),p.note||""]);});});
+  var header=rows.shift();
   rows.sort(function(a,b){return a[2]<b[2]?-1:(a[2]>b[2]?1:0);});
+  rows.unshift(header);
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\n");
 }
 /*PURE END*/
 
 var LS_KEY="manbot-cashapp-billing-tracker-v1";
-var state={target:1439,customers:[]};
+var state={target:1439,settings:normalizeSettings(null),customers:[]};
 var editingId=null;
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s===null||s===undefined?"":s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
@@ -307,11 +381,17 @@ function render(){
   var left=Math.max(0,Math.round((state.target-t.collectedTotal)*100)/100);
   $("payoffLine").textContent=money(t.collectedTotal)+" collected toward the "+money(state.target)+" Stripe payoff target ("+pct.toFixed(1)+"%). "+(left>0?money(left)+" to go.":"Target reached — time to pay Stripe off and switch card checkout on! 🎉");
   if(document.activeElement!==$("targetInput"))$("targetInput").value=state.target;
+  $("methodTotals").innerHTML=METHODS.map(function(m){
+    var b=t.byMethod[m];
+    return '<p><strong>'+esc(m)+'</strong> — expected <span class="gold">'+money(b.expected)+'/mo</span> · collected this month '+money(b.collectedMonth)+' · collected all time '+money(b.collectedTotal)+'</p>';
+  }).join("");
   renderDue(today);
   renderList(today);
 }
 function reminderButtons(c){
-  var text=reminderText(c);
+  var warn=methodWarning(c,state.settings);
+  if(warn)return '<div class="warn">⚠️ '+esc(warn)+'</div>';
+  var text=reminderText(c,null,state.settings);
   var html='<button class="btn small navy" type="button" data-act="copy" data-id="'+c.id+'">📋 Copy reminder text</button>';
   if(c.phone)html+='<a class="btn small green" href="sms:'+esc(c.phone.replace(/[^0-9+]/g,""))+'?&body='+encodeURIComponent(text)+'">💬 Text reminder</a>';
   if(c.email)html+='<a class="btn small ghost" href="mailto:'+esc(c.email)+'?subject='+encodeURIComponent("ManBot payment reminder — "+c.plan)+"&body="+encodeURIComponent(text)+'">✉️ Email reminder</a>';
@@ -325,7 +405,7 @@ function renderDue(today){
     return '<div class="cust '+st.key+'"><div class="cust-head"><span class="cust-name">'+esc(c.name)+'</span>'+
       '<span class="tag '+st.key+'">'+esc(st.label)+'</span></div>'+
       '<p>'+esc(c.plan)+' · <span class="amount">'+money(dueAmount(c))+'</span> · due '+esc(prettyDate(c.nextDue))+'</p>'+
-      '<div class="reminder-box">'+esc(reminderText(c,today))+'</div>'+
+      '<div class="reminder-box">'+esc(reminderText(c,today,state.settings))+'</div>'+
       '<div style="margin-top:8px">'+reminderButtons(c)+'</div></div>';
   }).join("");
 }
@@ -336,16 +416,18 @@ function renderList(today){
     var st=statusFor(c,today);
     var hist=(c.payments||[]).slice().sort(function(a,b){return a.date<b.date?-1:1;});
     var histHtml=hist.length?'<div class="history"><strong>Payment history</strong><br>'+hist.map(function(p){
-      return esc(prettyDate(p.date))+" — "+money(p.amount)+(p.note?" · "+esc(p.note):"");
+      return esc(prettyDate(p.date))+" — "+money(p.amount)+" · "+esc(normalizeMethod(p.method||c.method))+(p.note&&p.note!==normalizeMethod(p.method||c.method)?" · "+esc(p.note):"");
     }).join("<br>")+"</div>":'<div class="history">No payments logged yet.</div>';
     return '<div class="cust '+st.key+'" id="cust-'+c.id+'">'+
       '<div class="cust-head"><span class="cust-name">'+esc(c.name)+'</span><span class="tag '+st.key+'">'+esc(st.label)+'</span></div>'+
       '<p>'+esc(c.plan)+' · <span class="amount">'+money(dueAmount(c))+'</span>'+(dueAmount(c)!==(+c.amount)?' <span class="muted">(first payment; then '+money(c.amount)+'/mo)</span>':'<span class="muted">/mo</span>')+
       ' · next due <strong>'+esc(prettyDate(c.nextDue))+'</strong></p>'+
+      '<p>💳 Preferred payment: <strong>'+esc(normalizeMethod(c.method))+'</strong></p>'+
       '<p class="muted">'+(c.email?esc(c.email):"No email")+(c.phone?" · "+esc(c.phone):"")+' · started '+esc(prettyDate(c.startDate))+'</p>'+
       (c.promo?'<p>🎟️ '+esc(c.promo)+'</p>':"")+(c.notes?'<p class="muted">📝 '+esc(c.notes)+'</p>':"")+
       '<div class="payrow"><div><label>Amount received ($)</label><input type="number" min="0" step="0.01" id="payAmt-'+c.id+'" value="'+dueAmount(c)+'"></div>'+
       '<div><label>Date received</label><input type="date" id="payDate-'+c.id+'" value="'+today+'"></div>'+
+      '<div><label>Method used</label><select id="payMethod-'+c.id+'">'+METHODS.map(function(m){return '<option'+(m===normalizeMethod(c.method)?' selected':'')+'>'+esc(m)+'</option>';}).join("")+'</select></div>'+
       '<div><button class="btn green" type="button" data-act="paid" data-id="'+c.id+'">✅ Mark paid</button></div></div>'+
       '<div style="margin-top:6px">'+reminderButtons(c)+
       '<button class="btn small ghost" type="button" data-act="edit" data-id="'+c.id+'">✏️ Edit</button>'+
@@ -372,7 +454,12 @@ function download(name,text,type){
   document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},2000);
 }
 
+function renderSettings(){
+  var st=normalizeSettings(state.settings);
+  $("sCashApp").value=st.cashApp;$("sVenmo").value=st.venmo;$("sZelle").value=st.zelle;$("sSquare").value=st.squareLink;
+}
 function initForm(){
+  $("fMethod").innerHTML=METHODS.map(function(m){return '<option>'+esc(m)+'</option>';}).join("");
   var sel=$("fPlan");
   sel.innerHTML=PLANS.map(function(p,i){return '<option value="'+i+'">'+esc(p[0])+(p[1]?" — "+money(p[1])+"/mo":"")+"</option>";}).join("");
   sel.addEventListener("change",function(){
@@ -389,7 +476,7 @@ function resetForm(){
   editingId=null;$("formTitle").textContent="➕ Add a customer";$("saveBtn").textContent="Save customer";
   $("cancelEditBtn").style.display="none";
   ["fName","fEmail","fPhone","fFirstAmount","fPromo","fNotes"].forEach(function(id){$(id).value="";$(id).classList.remove("bad");});
-  $("fPlan").value="0";$("fAmount").value=PLANS[0][1];
+  $("fPlan").value="0";$("fAmount").value=PLANS[0][1];$("fMethod").value="Cash App";
   var today=todayISO();$("fStart").value=today;$("fDueDay").value=parseISO(today).d;
 }
 function markBad(id,bad){$(id).classList.toggle("bad",!!bad);return !bad;}
@@ -420,7 +507,7 @@ $("custForm").addEventListener("submit",function(ev){
     var dueChanged=(c.dueDay!==dueDay||c.startDate!==start);
     c.name=name;c.email=$("fEmail").value.trim();c.phone=$("fPhone").value.trim();c.plan=plan;
     c.amount=amount;c.firstAmount=firstAmount;c.startDate=start;c.dueDay=dueDay;
-    c.promo=$("fPromo").value.trim();c.notes=$("fNotes").value.trim();
+    c.promo=$("fPromo").value.trim();c.notes=$("fNotes").value.trim();c.method=normalizeMethod($("fMethod").value);
     if(dueChanged&&c.payments.length===0)c.nextDue=firstDue(start,dueDay);
     persist();render();resetForm();
     feedback("formFeedback","✅ "+name+" updated."+(dueChanged&&c.payments.length>0?" Due day change applies from the next payment onward.":""),true);
@@ -428,7 +515,7 @@ $("custForm").addEventListener("submit",function(ev){
     var nc={id:"c"+Date.now().toString(36)+Math.floor(Math.random()*9999),name:name,
       email:$("fEmail").value.trim(),phone:$("fPhone").value.trim(),plan:plan,amount:amount,
       firstAmount:firstAmount,startDate:start,dueDay:dueDay,nextDue:firstDue(start,dueDay),
-      promo:$("fPromo").value.trim(),notes:$("fNotes").value.trim(),payments:[]};
+      promo:$("fPromo").value.trim(),notes:$("fNotes").value.trim(),method:normalizeMethod($("fMethod").value),payments:[]};
     state.customers.push(nc);persist();render();resetForm();
     feedback("formFeedback","✅ "+name+" added — first payment of "+money(dueAmount(nc))+" due "+prettyDate(nc.nextDue)+". Remember to save a backup file below.",true);
   }
@@ -443,16 +530,19 @@ document.addEventListener("click",function(ev){
   var act=btn.getAttribute("data-act");
   if(act==="copy"){
     var inDue=!!btn.closest("#dueList");
-    copyText(reminderText(c),inDue?"dueFeedback":"listFeedback","Reminder for "+c.name);
+    var warn=methodWarning(c,state.settings);
+    if(warn){feedback(inDue?"dueFeedback":"listFeedback","⚠️ "+warn,false);return;}
+    copyText(reminderText(c,null,state.settings),inDue?"dueFeedback":"listFeedback","Reminder for "+c.name);
   }else if(act==="paid"){
     var amt=parseFloat($("payAmt-"+c.id).value);
     var date=$("payDate-"+c.id).value;
     if(isNaN(amt)||amt<0){feedback("listFeedback","⚠️ Enter the amount received for "+c.name+" (0 is fine for a free month).",false);$("payAmt-"+c.id).focus();return;}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){feedback("listFeedback","⚠️ Pick the date the payment was received for "+c.name+".",false);$("payDate-"+c.id).focus();return;}
-    c.payments.push({date:date,amount:amt,note:"Cash App"});
+    var payMethod=normalizeMethod(($("payMethod-"+c.id)||{}).value||c.method);
+    c.payments.push({date:date,amount:amt,method:payMethod,note:""});
     c.nextDue=addMonthClamp(c.nextDue,c.dueDay);
     persist();render();
-    feedback("listFeedback","✅ "+money(amt)+" logged for "+c.name+". Next due "+prettyDate(c.nextDue)+" ("+money(dueAmount(c))+"). Thank-you text: \"Got it — thank you! You're all set until "+prettyDate(c.nextDue)+". — Aaron, ManBot\"",true);
+    feedback("listFeedback","✅ "+money(amt)+" via "+payMethod+" logged for "+c.name+". Next due "+prettyDate(c.nextDue)+" ("+money(dueAmount(c))+"). Thank-you text: \"Got it — thank you! You're all set until "+prettyDate(c.nextDue)+". — Aaron, ManBot\"",true);
   }else if(act==="edit"){
     editingId=c.id;$("formTitle").textContent="✏️ Edit "+c.name;$("saveBtn").textContent="Save changes";
     $("cancelEditBtn").style.display="";
@@ -462,7 +552,7 @@ document.addEventListener("click",function(ev){
     $("fAmount").value=c.amount;
     $("fFirstAmount").value=(c.firstAmount===null||c.firstAmount===undefined)?"":c.firstAmount;
     $("fStart").value=c.startDate;$("fDueDay").value=c.dueDay;
-    $("fPromo").value=c.promo||"";$("fNotes").value=c.notes||"";
+    $("fPromo").value=c.promo||"";$("fNotes").value=c.notes||"";$("fMethod").value=normalizeMethod(c.method);
     $("customerFormCard").scrollIntoView({behavior:"smooth"});
     feedback("formFeedback","Editing "+c.name+" — change what you need, then tap Save changes.",true);
   }else if(act==="remove"){
@@ -474,6 +564,12 @@ document.addEventListener("click",function(ev){
   }
 });
 
+$("settingsBtn").addEventListener("click",function(){
+  state.settings=normalizeSettings({cashApp:$("sCashApp").value,venmo:$("sVenmo").value,zelle:$("sZelle").value,squareLink:$("sSquare").value});
+  persist();renderSettings();render();
+  var missing=METHODS.filter(function(m){return m!=="Other"&&!methodHandle(m,state.settings);});
+  feedback("settingsFeedback","✅ Payment settings saved."+(missing.length?" Still blank: "+missing.join(", ")+" — reminders for those methods will warn until added.":" All payment methods are ready."),true);
+});
 $("targetBtn").addEventListener("click",function(){
   var v=parseFloat($("targetInput").value);
   if(isNaN(v)||v<=0){feedback("targetFeedback","⚠️ Enter a payoff target above $0.",false);$("targetInput").focus();return;}
@@ -493,7 +589,7 @@ $("loadFileInput").addEventListener("change",function(){
     try{
       var loaded=parseState(String(reader.result));
       if(state.customers.length&&!window.confirm("Replace the current "+state.customers.length+" customer(s) with "+loaded.customers.length+" from the backup file?"))return;
-      state=loaded;resetForm();persist();render();
+      state=loaded;resetForm();persist();renderSettings();render();
       feedback("fileFeedback","📂 Backup loaded — "+state.customers.length+" customer(s), payoff target "+money(state.target)+".",true);
     }catch(e){feedback("fileFeedback","⚠️ Could not load that file: "+e.message+" Current list was not changed.",false);}
   };
@@ -512,6 +608,7 @@ $("csvPayBtn").addEventListener("click",function(){
 
 loadLocal();
 initForm();
+renderSettings();
 render();
 </script>
 </body>
