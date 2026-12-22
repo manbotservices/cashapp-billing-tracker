@@ -71,7 +71,7 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
     <h1>💵 Cash App Billing Tracker</h1>
     <p>Who owes what, when it's due, friendly reminders, and paid / late records for ManBot subscriptions collected by Cash App, Venmo, Zelle, or Square. Everything runs locally on your device — customer data never leaves it.</p>
   </div>
-  <img src="manbot-avatar.webp" alt="ManBot">
+  
 </div></section>
 <div class="stars">★ ★ ★ ★ ★ ★ ★ ★ ★ ★</div>
 
@@ -170,6 +170,39 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
   <div class="feedback" id="fileFeedback" role="status"></div>
 </section>
 
+
+<style id="mb1Style">
+.mb1-wrap{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;display:flex;flex-direction:column;gap:6px;max-width:min(320px,calc(100vw - 24px));font-family:inherit}
+.mb1-pill{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#122e63,#0a1f44);color:#fff!important;text-decoration:none;border:2px solid #fff;outline:2px solid #c8102e;border-radius:999px;padding:8px 16px 8px 8px;box-shadow:0 10px 26px rgba(0,0,0,.4);font-weight:800}
+.mb1-pill .mb1-dot{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#c8102e;color:#fff;font-weight:900;font-size:.85rem;border:2px solid #fff}
+.mb1-pill .mb1-txt{line-height:1.15;text-align:left}
+.mb1-pill .mb1-txt b{font-size:1rem;letter-spacing:.02em}
+.mb1-pill .mb1-txt small{display:block;font-weight:600;font-size:.72rem;color:#dbe6ff}
+.mb1-contact{background:rgba(8,20,43,.92);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:6px 12px;font-size:.85rem;font-weight:700;line-height:1.35}
+.mb1-contact a{color:#fff!important;text-decoration:none}
+.mb1-contact a[href^="tel"]{color:#ffe9a8!important}
+body{padding-bottom:118px}
+@media(max-width:480px){.mb1-pill .mb1-txt small{display:none}.mb1-contact{font-size:.8rem}}
+</style>
+<div class="mb1-wrap" id="mb1Wrap">
+  <a class="mb1-pill" id="mb1Pill" href="https://manbotservices.github.io/manbot-orchestrator/" aria-label="ManBot1, your ManBot guide. Tap for help.">
+    <span class="mb1-dot" aria-hidden="true">M1</span>
+    <span class="mb1-txt"><b>ManBot1</b><small>Tap for help &mdash; I follow you through every app</small></span>
+  </a>
+  <div class="mb1-contact"><a href="mailto:aaron@manbotservices.com">aaron@manbotservices.com</a><br><a href="tel:+14322878344">+1 432-287-8344</a></div>
+</div>
+<script id="mb1Script">
+(function(){
+  var pill=document.getElementById('mb1Pill'); if(!pill) return;
+  if(document.getElementById('manbotDrawer')) return; /* this page's own Ask MANBOT script wires the pill to its chat drawer */
+  if(/manbot-orchestrator/.test(location.pathname)){
+    pill.addEventListener('click',function(e){
+      var c=document.querySelector('.chatcard');
+      if(c){ e.preventDefault(); c.scrollIntoView({behavior:'smooth',block:'start'}); }
+    });
+  }
+})();
+</script>
 </main>
 
 <div class="values">★ Private &amp; Secure &nbsp; ★ No Data Harvesting &nbsp; ★ No Data-Center Clouds &nbsp; ★ No Electric-Grid Spikes
@@ -180,13 +213,15 @@ footer{background:var(--navy);color:#cfe0ff;padding:22px 0;text-align:center}
 "use strict";
 /*PURE START*/
 var PLANS=[
- ["Top Tier Bundle",99],["All Access",199],
- ["Missed-Call Text-Back",39],["Response Automation",49],["Quote & Invoice Chaser",39],["Lead Reactivation",39],
- ["Appointment Reminders",29],["Review Requester",25],["Lead-Time Reports",25],["Social Post Scheduler",25],
- ["Payroll (from)",39],["Referral Engine",19],["Newsletter Builder",19],["Recurring Billing Reminders",19],
- ["FAQ Auto-Responder",19],["Birthday & Anniversary Offers",15],["Low-Stock Alerter (from)",19],["Weekly Crew Board (from)",15],
- ["Video Creator",1.99],["Multi-Poster",29],["Comment Auto-Responder",19],["GIF & Meme Maker",4.99],
- ["Content Finder",14.99],["Music Studio",9.99],["Custom amount",0]
+ ["Bundle (any 4 apps)",49.50],["All Access (all 27 apps)",99.50],["Creator Bundle",49.99],["Personal Bundle",19.99],["Pro add-on",19.99],
+ ["Missed-Call Text-Back",19.50],["Response Automation",24.50],["Quote & Invoice Chaser",19.50],["Lead Reactivation",19.50],
+ ["Appointment Reminders",14.50],["Review Requester",12.50],["Lead-Time Reports",12.50],["Social Post Scheduler",12.50],
+ ["Payroll (from)",19.50],["Referral Engine",9.50],["Newsletter Builder",9.50],["Recurring Billing Reminders",9.50],
+ ["FAQ Auto-Responder",9.50],["Birthday & Anniversary Offers",7.50],["Low-Stock Alerter (from)",9.50],["Weekly Crew Board (from)",7.50],
+ ["Event Coordinator",19.50],
+ ["Video Creator",19.99],["Multi-Poster",14.50],["Comment Auto-Responder",9.50],["GIF & Meme Maker",2.49],
+ ["Content Finder",7.49],["Music Studio",4.99],["Kokoro Narrator",4.99],
+ ["Health & Fitness",7.77],["Mental Health",7.77],["Finance",7.77],["Custom amount",0]
 ];
 var METHODS=["Cash App","Venmo","Zelle","Square","Other"];
 var DEFAULT_SETTINGS={cashApp:"$ManBotservices",venmo:"",zelle:"",squareLink:""};
